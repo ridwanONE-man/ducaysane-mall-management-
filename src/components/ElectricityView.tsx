@@ -181,8 +181,6 @@ export const ElectricityView: React.FC<ElectricityViewProps> = ({ entries: allEn
   );
   const groups = groupByDay(shown);
 
-  const todays = entries.filter(t => parsePaymentDate(t.date)?.toDateString() === today.toDateString());
-  const kwhTotal = periodEntries.reduce((s, t) => s + kwhOfEntry(t), 0);
   const availableYears = [...new Set([today.getFullYear(), ...entries.map(t => parsePaymentDate(t.date)?.getFullYear()).filter((y): y is number => Boolean(y))])]
     .sort((a, b) => b - a);
 
@@ -354,7 +352,7 @@ export const ElectricityView: React.FC<ElectricityViewProps> = ({ entries: allEn
       <CategorySwitch value={category} onChange={setCategory} counts={categoryCounts} noun="entries" />
 
       {/* Money boxes */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {money.map(m => {
           const usd = m.c === 'USD';
           const active = currencyFilter === m.c;
@@ -381,92 +379,7 @@ export const ElectricityView: React.FC<ElectricityViewProps> = ({ entries: allEn
             </button>
           );
         })}
-
-        <button
-          type="button"
-          onClick={() => setFlow(flow === 'out' ? 'all' : 'out')}
-          className={`relative overflow-hidden text-left rounded-2xl p-4 bg-white border shadow-xs transition-all cursor-pointer hover:-translate-y-0.5 ${flow === 'out' ? 'border-rose-400 ring-4 ring-rose-100' : 'border-rose-200'}`}
-        >
-          <div className="absolute -right-5 -top-5 w-20 h-20 rounded-full bg-rose-50" />
-          <div className="relative flex items-center justify-between">
-            <span className="text-[10px] font-black uppercase tracking-wider text-rose-600">Money out</span>
-            <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-rose-500 to-orange-500 text-white flex items-center justify-center"><ArrowUpRight className="w-4 h-4" /></span>
-          </div>
-          <p className="relative mt-1 text-lg font-black text-slate-900 leading-tight">{formatMoney(money[0].moneyOut, 'USD')}</p>
-          <p className="relative text-lg font-black text-orange-600 leading-tight">{formatMoney(money[1].moneyOut, 'SSP')}</p>
-          <p className="relative mt-1 text-[11px] text-slate-500">{outCount} payment{outCount === 1 ? '' : 's'} out</p>
-        </button>
-
-        <div className="relative overflow-hidden rounded-2xl p-4 bg-white border border-emerald-200 shadow-xs">
-          <div className="absolute -right-5 -top-5 w-20 h-20 rounded-full bg-emerald-50" />
-          <div className="relative flex items-center justify-between">
-            <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700">Today in</span>
-            <span className="w-7 h-7 rounded-lg bg-emerald-500 text-white flex items-center justify-center"><CalendarDays className="w-4 h-4" /></span>
-          </div>
-          <p className="relative mt-1 text-lg font-black text-slate-900 leading-tight">{formatMoney(sumBy(todays, 'USD'), 'USD')}</p>
-          <p className="relative text-lg font-black text-orange-600 leading-tight">{formatMoney(sumBy(todays, 'SSP'), 'SSP')}</p>
-          <p className="relative mt-1 text-[11px] text-slate-500 flex items-center gap-1">
-            <Gauge className="w-3 h-3 text-blue-500" /> {kwhTotal ? `${kwhTotal.toLocaleString()} kWh` : 'No kWh'} • {periodLabel}
-          </p>
-        </div>
       </div>
-
-      {/* Previous / current / future months */}
-      {(() => {
-        const byCategory = category === 'all' ? entries : entries.filter(t => categoryOf(t) === category);
-        const parts: { key: Bucket; label: string; tone: string; ring: string; ink: string }[] = [
-          { key: 'previous', label: 'Previous months', tone: 'bg-white border-slate-200', ring: 'ring-slate-300', ink: 'text-slate-500' },
-          { key: 'current', label: `Current month (${MONTH_NAMES[today.getMonth()].slice(0, 3)} ${today.getFullYear()})`, tone: 'bg-orange-50/70 border-orange-200', ring: 'ring-orange-300', ink: 'text-orange-600' },
-          { key: 'future', label: 'Future months', tone: 'bg-white border-slate-200', ring: 'ring-slate-300', ink: 'text-slate-500' },
-          { key: 'all', label: 'Total balance', tone: 'bg-gradient-to-br from-slate-900 to-slate-800 border-slate-900 text-white', ring: 'ring-orange-300', ink: 'text-orange-300' },
-        ];
-        return (
-          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
-            {parts.map(part => {
-              const list = part.key === 'all' ? byCategory : byCategory.filter(t => bucketOf(t) === part.key);
-              const dark = part.key === 'all';
-              const active = bucket === part.key && (part.key !== 'all' || periodMode === 'all');
-              const used = (['USD', 'SSP'] as const).filter(c => list.some(t => t.currency === c));
-              return (
-                <div
-                  key={part.key}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => { setBucket(part.key); setPeriodMode('all'); }}
-                  onKeyDown={e => { if (e.key === 'Enter') { setBucket(part.key); setPeriodMode('all'); } }}
-                  className={`relative text-left rounded-2xl border p-4 transition-all cursor-pointer hover:-translate-y-0.5 hover:shadow-md ${part.tone} ${active ? `ring-4 ${part.ring}` : ''}`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className={`text-[10px] font-black uppercase tracking-wider ${part.ink}`}>{part.label}</span>
-                    <button
-                      type="button"
-                      onClick={e => { e.stopPropagation(); printReport(list); }}
-                      disabled={list.length === 0}
-                      title={`Print ${part.label.toLowerCase()}`}
-                      className={`shrink-0 -mt-1 -mr-1 p-1.5 rounded-lg cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${dark ? 'text-white/70 hover:text-white hover:bg-white/10' : 'text-slate-400 hover:text-orange-600 hover:bg-white'}`}
-                    >
-                      <Printer className="w-4 h-4" />
-                    </button>
-                  </div>
-                  {used.length === 0 ? (
-                    <p className={`mt-1 text-xl font-black ${dark ? 'text-white' : 'text-slate-300'}`}>0</p>
-                  ) : used.map(c => {
-                    const bal = sumBy(list, c) - sumBy(list, c, true);
-                    return (
-                      <p key={c} className={`mt-1 text-lg sm:text-xl font-black leading-tight ${dark ? 'text-white' : bal < 0 ? 'text-rose-600' : c === 'SSP' ? 'text-orange-600' : 'text-slate-900'}`}>
-                        {signed(bal, c)}
-                      </p>
-                    );
-                  })}
-                  <p className={`mt-1 text-[11px] ${dark ? 'text-white/60' : 'text-slate-500'}`}>
-                    {list.length} entr{list.length === 1 ? 'y' : 'ies'} • {active ? 'showing' : 'tap to show'}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        );
-      })()}
 
       {/* Period */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-2.5 flex flex-wrap items-center gap-2">
